@@ -1,0 +1,11 @@
+# ---- local / editor config (machine-specific paths live here, not in the repo) ----
+.vscode/
+.idea/
+CMakeUserPresets.json
+
+# ---- build outputs / local environments ----
+build/
+**/build/
+tools/
+__pycache__/
+*.pyc

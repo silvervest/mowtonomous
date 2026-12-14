@@ -109,8 +109,9 @@ Background research, with citations: [`research/openmower-fit.md`](research/open
 
 ### 4.1 Robot pack
 - **7S** (25.9 V nominal, 29.4 V full), built from recycled 18650s + BMS. Matches OpenMower defaults. 8S would exceed the v2 logic module's 32 V rating, and the 0.13 board's ratings aren't a constraint since we don't use it.
-- **Suggested 7S4P** (~5 Ah and ~130 Wh with tired 2.5 Ah cells; more with good cells). The 4 parallel strings keep the current per recycled cell modest.
-- **BMS:** ≥30 A continuous, with balance. Match cells by capacity and internal resistance before building.
+- **Suggested 7S4P**: ~150 Wh with cells tested at ~1.5 Ah each, ~220 Wh at ~2.2 Ah. The 4 parallel strings keep the current per recycled cell modest. Go to 6P if the cells test below ~1.6 Ah or are mostly low-drain laptop cells.
+- **BMS:** DALY smart BMS, Li-ion 7S 40 A, common port (so regen goes back into the pack), RS485 to the IOTA for per-cell data. Match cells by capacity and internal resistance before building.
+- **Layout, welding and BMS hookup:** [docs/battery-pack.md](docs/battery-pack.md).
 - **Charging:** off-board 7S charger (29.4 V CC/CV) through a keyed XT60/XT90 or Anderson connector.
 
 ### 4.2 Power budget (estimate)
@@ -194,6 +195,10 @@ Pack runtime is about 2–3 hours. **The blade batteries run out first** (about 
 > - **Motors:** 4× 160 mm hub motors from 2× Razor Hovertrax Brights (24 V).
 > - **Controllers:** their own LKS32MC088 split boards, running **completely new custom firmware** (sinusoidal hall drive + speed loop + serial command interface + timeout).
 > - **Reference and firmware:** the [lks32-hoverboard](https://github.com/silvervest/lks32-hoverboard) repository (stock-firmware RE in `re/FINDINGS.md`).
+> - **Board pairing (2026-12-14):** each Hovertrax's master + slave pair drives one pair of wheels.
+>   - The slave has no regulator of its own: its 13.4 V rail comes from the master's buck over the link connector's `12` pin. So the link cable is split: **`12` and `G` stay connected master ↔ slave**, while each board's `R1`/`T1` goes to its own RP2040 UART (board `T1` → RP2040 RX, board `R1` → RP2040 TX, plus a common ground).
+>   - The slave powers up only once the master's buck is on and its firmware holds the P3.2 latch. The power button has to be bridged, or "pressed" by the RP2040, so the master comes on with the motor bus switch (latch circuit still to be traced).
+>   - 4WD later: the second Hovertrax pair is wired the same way.
 > - **Fallbacks, in order:** ZS-X11H drivers + Pico (closed-loop speed, imitating the VESC protocol), then budget VESCs.
 >
 > §6.1–6.2 below describe the original EFeru plan. It doesn't apply to these boards (the LKS32 isn't supported by EFeru), but the driver-side ideas carry over.

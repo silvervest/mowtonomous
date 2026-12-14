@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="330" viewBox="0 0 1100 330" font-family="Arial, Helvetica, sans-serif">
+<rect width="1100" height="330" fill="#ffffff"/>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+<line x1="132" y1="90" x2="908" y2="90" stroke="#121212" stroke-width="2"/>
+<rect x="150" y="60" width="80" height="60" fill="#e3ecf0" stroke="#121212" stroke-width="1.5"/>
+<text x="190" y="86" text-anchor="middle" font-size="16" fill="#121212" font-weight="bold">G1</text>
+<text x="190" y="106" text-anchor="middle" font-size="12" fill="#4a5459">4P</text>
+<text x="220" y="78" text-anchor="middle" font-size="14" fill="#e3120b">+</text>
+<text x="160" y="78" text-anchor="middle" font-size="14" fill="#2e6f8e">−</text>
+<rect x="260" y="60" width="80" height="60" fill="#e3ecf0" stroke="#121212" stroke-width="1.5"/>
+<text x="300" y="86" text-anchor="middle" font-size="16" fill="#121212" font-weight="bold">G2</text>
+<text x="300" y="106" text-anchor="middle" font-size="12" fill="#4a5459">4P</text>
+<text x="330" y="78" text-anchor="middle" font-size="14" fill="#e3120b">+</text>
+<text x="270" y="78" text-anchor="middle" font-size="14" fill="#2e6f8e">−</text>
+<rect x="370" y="60" width="80" height="60" fill="#e3ecf0" stroke="#121212" stroke-width="1.5"/>
+<text x="410" y="86" text-anchor="middle" font-size="16" fill="#121212" font-weight="bold">G3</text>
+<text x="410" y="106" text-anchor="middle" font-size="12" fill="#4a5459">4P</text>
+<text x="440" y="78" text-anchor="middle" font-size="14" fill="#e3120b">+</text>
+<text x="380" y="78" text-anchor="middle" font-size="14" fill="#2e6f8e">−</text>
+<rect x="480" y="60" width="80" height="60" fill="#e3ecf0" stroke="#121212" stroke-width="1.5"/>
+<text x="520" y="86" text-anchor="middle" font-size="16" fill="#121212" font-weight="bold">G4</text>
+<text x="520" y="106" text-anchor="middle" font-size="12" fill="#4a5459">4P</text>
+<text x="550" y="78" text-anchor="middle" font-size="14" fill="#e3120b">+</text>
+<text x="490" y="78" text-anchor="middle" font-size="14" fill="#2e6f8e">−</text>
+<rect x="590" y="60" width="80" height="60" fill="#e3ecf0" stroke="#121212" stroke-width="1.5"/>
+<text x="630" y="86" text-anchor="middle" font-size="16" fill="#121212" font-weight="bold">G5</text>
+<text x="630" y="106" text-anchor="middle" font-size="12" fill="#4a5459">4P</text>
+<text x="660" y="78" text-anchor="middle" font-size="14" fill="#e3120b">+</text>
+<text x="600" y="78" text-anchor="middle" font-size="14" fill="#2e6f8e">−</text>
+<rect x="700" y="60" width="80" height="60" fill="#e3ecf0" stroke="#121212" stroke-width="1.5"/>
+<text x="740" y="86" text-anchor="middle" font-size="16" fill="#121212" font-weight="bold">G6</text>
+<text x="740" y="106" text-anchor="middle" font-size="12" fill="#4a5459">4P</text>
+<text x="770" y="78" text-anchor="middle" font-size="14" fill="#e3120b">+</text>
+<text x="710" y="78" text-anchor="middle" font-size="14" fill="#2e6f8e">−</text>
+<rect x="810" y="60" width="80" height="60" fill="#e3ecf0" stroke="#121212" stroke-width="1.5"/>
+<text x="850" y="86" text-anchor="middle" font-size="16" fill="#121212" font-weight="bold">G7</text>
+<text x="850" y="106" text-anchor="middle" font-size="12" fill="#4a5459">4P</text>
+<text x="880" y="78" text-anchor="middle" font-size="14" fill="#e3120b">+</text>
+<text x="820" y="78" text-anchor="middle" font-size="14" fill="#2e6f8e">−</text>
+<circle cx="132" cy="90" r="4" fill="#2e6f8e"/>
+<line x1="132" y1="90" x2="132" y2="200" stroke="#2e6f8e" stroke-width="1.5"/>
+<text x="132" y="218" text-anchor="middle" font-size="13" fill="#2e6f8e" font-weight="bold">B0</text>
+<circle cx="248" cy="90" r="4" fill="#2e6f8e"/>
+<line x1="248" y1="90" x2="248" y2="200" stroke="#2e6f8e" stroke-width="1.5"/>
+<text x="248" y="218" text-anchor="middle" font-size="13" fill="#2e6f8e" font-weight="bold">B1</text>
+<circle cx="358" cy="90" r="4" fill="#2e6f8e"/>
+<line x1="358" y1="90" x2="358" y2="200" stroke="#2e6f8e" stroke-width="1.5"/>
+<text x="358" y="218" text-anchor="middle" font-size="13" fill="#2e6f8e" font-weight="bold">B2</text>
+<circle cx="468" cy="90" r="4" fill="#2e6f8e"/>
+<line x1="468" y1="90" x2="468" y2="200" stroke="#2e6f8e" stroke-width="1.5"/>
+<text x="468" y="218" text-anchor="middle" font-size="13" fill="#2e6f8e" font-weight="bold">B3</text>
+<circle cx="578" cy="90" r="4" fill="#2e6f8e"/>
+<line x1="578" y1="90" x2="578" y2="200" stroke="#2e6f8e" stroke-width="1.5"/>
+<text x="578" y="218" text-anchor="middle" font-size="13" fill="#2e6f8e" font-weight="bold">B4</text>
+<circle cx="688" cy="90" r="4" fill="#2e6f8e"/>
+<line x1="688" y1="90" x2="688" y2="200" stroke="#2e6f8e" stroke-width="1.5"/>
+<text x="688" y="218" text-anchor="middle" font-size="13" fill="#2e6f8e" font-weight="bold">B5</text>
+<circle cx="798" cy="90" r="4" fill="#2e6f8e"/>
+<line x1="798" y1="90" x2="798" y2="200" stroke="#2e6f8e" stroke-width="1.5"/>
+<text x="798" y="218" text-anchor="middle" font-size="13" fill="#2e6f8e" font-weight="bold">B6</text>
+<circle cx="908" cy="90" r="4" fill="#2e6f8e"/>
+<line x1="908" y1="90" x2="908" y2="200" stroke="#2e6f8e" stroke-width="1.5"/>
+<text x="908" y="218" text-anchor="middle" font-size="13" fill="#2e6f8e" font-weight="bold">B7</text>
+<rect x="110" y="200" width="830" height="60" fill="none" stroke="#121212" stroke-width="2"/>
+<text x="525" y="246" text-anchor="middle" font-size="14" fill="#121212">DALY 7S 40 A smart BMS, common port</text>
+<path d="M132 90 H60 V240 H110" fill="none" stroke="#121212" stroke-width="5"/>
+<text x="66" y="234" text-anchor="start" font-size="13" fill="#121212" font-weight="bold">B−</text>
+<path d="M170 260 V300 H40" fill="none" stroke="#121212" stroke-width="5" marker-end="url(#ar)"/>
+<text x="180" y="296" text-anchor="start" font-size="13" fill="#121212">P− → loads, charger −</text>
+<path d="M908 90 V36 H960" fill="none" stroke="#e3120b" stroke-width="5"/>
+<rect x="960" y="26" width="44" height="20" fill="#ffffff" stroke="#e3120b" stroke-width="2"/>
+<text x="982" y="20" text-anchor="middle" font-size="12" fill="#e3120b">30 A fuse</text>
+<path d="M1004 36 H1050 V90" fill="none" stroke="#e3120b" stroke-width="5" marker-end="url(#ar)"/>
+<text x="1050" y="114" text-anchor="middle" font-size="13" fill="#e3120b" font-weight="bold">P+</text>
+<text x="1050" y="132" text-anchor="middle" font-size="12" fill="#e3120b">loads,</text>
+<text x="1050" y="148" text-anchor="middle" font-size="12" fill="#e3120b">charger +</text>
+<line x1="640" y1="260" x2="640" y2="300" stroke="#121212" stroke-width="1.5"/>
+<text x="650" y="300" text-anchor="start" font-size="13" fill="#121212">NTC on cells</text>
+<line x1="820" y1="260" x2="820" y2="300" stroke="#121212" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="830" y="300" text-anchor="start" font-size="13" fill="#121212">RS485 → IOTA</text>
+</svg>

@@ -9,7 +9,8 @@ Only purchases made for this project. Items already owned beforehand aren't coun
 | Date | Item | Qty | Paid | Notes |
 |---|---|---|---|---|
 | 2026-12-13 | Razor Hovertrax, sold as "broken" | 2 | $30 total | Source of 4× 6.5" hub motors (24 V system). Boards are split master/slave, **LKS32MC088C6T8** MCU (Linko, Cortex-M0): no community firmware, so the boards aren't usable as motor controllers. Battery is 24 V 2.3 Ah sealed lead-acid: no cells to harvest. Spare motors cover a 4WD option |
-| | **Total** | | **$30** | |
+| 2026-12-14 | DALY smart BMS, Li-ion 7S 24 V 40 A, RS485 + CAN | 1 | $53.41 | Robot pack BMS. Common port (regen goes back into the pack), 40 A discharge, passive balancing 100 ± 30 mA. RS485 lets the IOTA read per-cell data. Set OV 4.20 V/cell (4.10 V if the wheel boards' OV margin is tight), UV 2.9 V, balance start ~4.00 V, cell-diff alarm 50 mV. The 10S BMS on hand (IC marked B425A, undocumented) can't be set to 7S |
+| | **Total** | | **$83.41** | |
 
 ## Owned
 
@@ -20,7 +21,7 @@ Only purchases made for this project. Items already owned beforehand aren't coun
 | Quectel EM060K LTE modem | LTE failover; its standard GNSS (if this variant has it) for independent anti-theft tracking. Needs its own small active GNSS antenna plus LTE antennas. |
 | Radxa ROCK 5T | Spare / alternative host |
 | Luxonis OAK-D Lite | Obstacle detection |
-| Recycled 18650 cells + BMS units | 7S robot pack |
+| Recycled 18650 cells | 7S robot pack (BMS bought, see Actual spend; the BMS units on hand don't suit 7S) |
 | FDM + SLA printers, PCB tooling | Mounts, wheels, enclosures, safety board |
 | DFRobot DFR1154 (ESP32-S3 AI camera) | Later, optional: ESPHome rear/overview camera with night vision in HA, speaker for warning/alarm sounds. Not used for navigation or safety |
 | ST-Link + USB-UART adapters | Flashing and debugging the hoverboard board. The host ↔ sideboard UART needs 3.3 V logic; **don't connect the sideboard's 15 V pin** |

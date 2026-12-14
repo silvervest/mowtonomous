@@ -33,29 +33,34 @@ A DIY autonomous lawn mower: a cordless **Ryobi OLM1840BL** push mower converted
 ┌──────────────────────▼──────────────────────────▼──────────────────┐
 │ LattePanda IOTA (Intel N150, Ubuntu 24.04, bare-metal ROS-O)       │
 │   OpenMower (ROS 1, v1 software path) + map editor GUI             │
-│   USB: RTK GNSS, OAK-D Lite, safety MCU                            │
-│   Onboard RP2040 = dual USB-CDC <-> UART bridge (this repo)        │
+│   USB: RTK GNSS, OAK-D Lite · header USB: 4G LTE board             │
+│   Onboard RP2040 = safety MCU + wheel/BMS bridge (this repo)       │
+└──────────────────────────────┬─────────────────────────────────────┘
+                               │ GPIO header ribbon
+┌──────────────────────────────▼─────────────────────────────────────┐
+│ Safety/power board: e-stop, IMU, motor bus, blade enable, BMS RS485 │
 └───────┬──────────────────────────────────────┬─────────────────────┘
-        │ UART                                 │ UART
+        │ UART + power                         │ UART + power
 ┌───────▼────────────┐                ┌────────▼───────────┐
 │ Wheel controller L │                │ Wheel controller R │
 │ (lks32-hoverboard) │                │ (lks32-hoverboard) │
 └───────┬────────────┘                └────────┬───────────┘
-   160 mm hub motor                       160 mm hub motor
+   hub motor, 8" tyre                     hub motor, 8" tyre
 ```
 
 | Subsystem | Choice |
 |---|---|
 | Base | Ryobi OLM1840BL (18 V ONE+ HP, 40 cm, brushless). Front: stock fixed wheels (skid steer) for the MVP; casters later if needed. |
-| Drive | 2× 160 mm hub motors (15 pole pairs) from two kids' Razor Hovertrax Brights, bought "broken" for $30. |
+| Drive | 2× 160 mm hub motors (15 pole pairs) from two kids' Razor Hovertrax Brights, bought "broken" for $30, with printed tyres to 8" (203 mm) to match the stock rear wheels. |
 | Wheel controllers | The Hovertrax's own LKS32MC088 boards running **new open firmware**: [lks32-hoverboard](https://github.com/silvervest/lks32-hoverboard). They will speak a VESC-protocol subset, so OpenMower's existing `xesc_mini` driver can drive them unmodified. |
-| Host | LattePanda IOTA. The **onboard RP2040 bridges both wheel controllers** to two USB serial ports ([`firmware/rp2040-bridge`](firmware/README.md)). |
+| Host | LattePanda IOTA. Its **onboard RP2040 bridges both wheel controllers** to USB serial ports ([`firmware/rp2040-bridge`](firmware/README.md)) and becomes the safety MCU. |
 | Navigation | OpenMower (ROS 1 / ROS-O on bare-metal Ubuntu 24.04) |
 | Positioning | Quectel LC29H(EA) dual-band RTK with AUSCORS NTRIP corrections; upgrade path Unicore UM980 |
-| Blade | Stock Ryobi motor and controller on its own ONE+ batteries. Enabled through an isolated, watchdog-gated relay from a separate safety MCU. |
-| Safety MCU | OpenMower v1 low-level firmware fork on an RP2040: IMU, e-stop, lift/tilt, heartbeat, blade enable. First a Pico on perfboard, later a custom PCB. |
-| Robot power | Custom 7S 18650 pack |
-| Perception (post-MVP) | Luxonis OAK-D Lite: pause on obstacle, then avoidance |
+| Blade | Stock Ryobi motor and controller on its own ONE+ batteries. Enabled through isolated PhotoMOS contacts, gated by a dynamic enable from the safety MCU. |
+| Safety MCU | The IOTA's onboard RP2040, running our own Pico SDK firmware: IMU, e-stop, lift/tilt, heartbeat, blade and drive enables, plus bridging the wheels and the BMS. Wired through a custom safety/power PCB (KiCad, JLCPCB assembly). Speaks OpenMower's v1 low-level protocol from the autonomy phase on. |
+| Robot power | Custom 7S4P 18650 pack, DALY 7S smart BMS ([build sheet](docs/battery-pack.md)) |
+| Control (MVP) | Phone web app served by the IOTA: touch joystick, blade control, live OAK-D Lite video |
+| Perception | Luxonis OAK-D Lite: video for remote control in the MVP; later pause on obstacle, then avoidance |
 | Connectivity | WiFi, with Quectel EM060K LTE failover; Tailscale for remote access |
 
 ## Repository layout
@@ -65,7 +70,8 @@ A DIY autonomous lawn mower: a cordless **Ryobi OLM1840BL** push mower converted
 | [`PLAN.md`](PLAN.md) | Project plan |
 | [`BOM.md`](BOM.md) | Parts and spend |
 | [`research/`](research/) | Background research |
-| [`firmware/`](firmware/README.md) | Mower-side firmware: the RP2040 dual-UART bridge |
+| [`docs/`](docs/) | Build docs: [7S4P battery pack](docs/battery-pack.md) |
+| [`firmware/`](firmware/README.md) | Mower-side firmware: the IOTA RP2040's bridge, growing into the safety firmware |
 
 ## Progress
 
@@ -76,11 +82,12 @@ A DIY autonomous lawn mower: a cordless **Ryobi OLM1840BL** push mower converted
 | Wheel firmware F0–F2: tooling, bring-up, first spin | ✔ Smooth both directions, ~5–40 rpm |
 | Wheel firmware F3–F6: speed loop, odometry, host protocol, protections | In progress |
 | RP2040 bridge | Built, not yet tested on hardware |
-| Safety MCU and blade-enable chain | Planned |
-| Mechanical (motor brackets, pack, electronics bay) | Planned |
-| RTK + OpenMower on the IOTA | Planned |
-| **MVP: supervised autonomous mowing** | |
-| Obstacle detection, Home Assistant, anti-theft, printed TPU tyres | Post-MVP |
+| Safety/power PCB and safety firmware | Planning (pin map, blocks in PLAN §5) |
+| 7S4P pack | BMS bought; [build sheet](docs/battery-pack.md) |
+| Mechanical (motor brackets, 8" printed tyres, electronics bay) | Planned |
+| RC web app with live video | Planned |
+| **MVP: remote-controlled mowing from a phone** | |
+| RTK + OpenMower autonomy, obstacle detection, Home Assistant, anti-theft | Post-MVP |
 
 ## Safety
 
@@ -89,6 +96,7 @@ This machine is 25+ kg with a spinning blade. The non-negotiables (PLAN §5.3):
 - a fail-safe, watchdog-gated blade enable
 - lift/tilt cut-off
 - **the blade physically removed until those pass**
+- remote control only within sight, never by video alone; link loss stops wheels and blade
 - supervised operation only until obstacle detection works
 
 ## Disclaimer

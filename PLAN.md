@@ -10,70 +10,79 @@ Background research, with citations: [`research/openmower-fit.md`](research/open
 
 | Feature | Approach | Phase |
 |---|---|---|
-| Self-driving, differential rear drive | 2× hoverboard hub motors on a salvaged hoverboard mainboard (EFeru FOC firmware, speed mode), stock fixed front wheels (skid steer). Casters later if needed | 2 |
-| Centimetre positioning | Quectel LC29H(EA) RTK (NMEA mode; UM980 is the upgrade path) + AUSCORS NTRIP, fused with IMU and odometry (`xbot_positioning`) | 3 |
-| Geofencing, zones, no-go areas | OpenMower map (mowing / navigation / obstacle polygons), edited in openmower-gui or openmower-app | 3–4 |
-| Coverage mowing (stripes, edges) | OpenMower `slic3r_coverage_planner` + FTC local planner | 4 |
-| Obstacle detection and avoidance | OAK-D Lite: pause on obstacle first, then costmap-based avoidance | 5 |
-| Physical collision detection | Floating cover / bumper with hall sensors → emergency inputs | 5 |
-| Lift / tilt / e-stop safety | RP2040 emergency latch + hardware cutoffs that don't depend on firmware | 2 |
-| App: control, schedule, status | Home Assistant (`ha_openmower` via MQTT) + map editor web app | 6 |
-| Remote access, anti-theft tracking | Tailscale; EM060K LTE failover; HA device_tracker; lift alarm; independent tracker using the EM060K's own GNSS | 6–7 |
-| Rain hold | HA weather + optional onboard rain sensor | 7 |
+| Differential rear drive | 2× Hovertrax hub motors on their own LKS32 boards running our firmware (closed-loop speed, VESC-protocol subset), stock fixed front wheels (skid steer). Casters later if needed | 2 |
+| Remote control from a phone, with live video | Web app served by the IOTA (§7.0): hold-to-drive joystick, blade arm/start, OAK-D Lite video | 2–3 |
+| Lift / tilt / e-stop safety | RP2040 emergency latch + hardware cutoffs that don't depend on firmware | 3 |
+| Centimetre positioning | Quectel LC29H(EA) RTK (NMEA mode; UM980 is the upgrade path) + AUSCORS NTRIP, fused with IMU and odometry (`xbot_positioning`) | 4 |
+| Geofencing, zones, no-go areas | OpenMower map (mowing / navigation / obstacle polygons), edited in openmower-gui or openmower-app | 4–5 |
+| Coverage mowing (stripes, edges) | OpenMower `slic3r_coverage_planner` + FTC local planner | 5 |
+| Obstacle detection and avoidance | OAK-D Lite: pause on obstacle first, then costmap-based avoidance | 6 |
+| Physical collision detection | Floating cover / bumper with hall sensors → emergency inputs | 6 |
+| App: schedule, status | Home Assistant (`ha_openmower` via MQTT) + map editor web app | 7 |
+| Remote access, anti-theft tracking | Tailscale; EM060K LTE failover; HA device_tracker; lift alarm; independent tracker using the EM060K's own GNSS | 7–8 |
+| Rain hold | HA weather + optional onboard rain sensor | 8 |
 
 **Out of scope:** auto-docking and charging (batteries are swapped by hand), motorized cutting height (set by bracket hole position).
 
 ## 1a. MVP first
 
-**Principle:** build the least-effort version that mows the lawn autonomously and safely, then upgrade only what turns out to be bad in practice. The rest of this document describes the full design. This section decides what is built first.
+**Principle:** build the least-effort version that mows the lawn safely, then upgrade only what turns out to be bad in practice. The rest of this document describes the full design. This section decides what is built first.
 
-**MVP:** the mower follows an RTK-guided coverage path inside a recorded boundary, with the blade running, while **you supervise** with the e-stop in reach.
+**MVP (decided 2026-12-14): a remote-controlled mower.** You drive it from a phone, in a web app served by the IOTA, watching the OAK-D Lite's video, and turn the blade on and off from the same app. You stay within sight of it, with the e-stop in reach. Autonomy (RTK, maps, coverage planning) comes after manual driving is proven. The MVP is built in two steps:
+
+- **M1, RC driving (phase 2), no blade.** Proves what's most likely to disappoint before autonomy depends on it: traction and slopes, how much the fixed front wheels scrub in turns, motor heat and current under load, pack runtime, odometry quality. Speed loops get re-tuned under load here.
+- **M2, RC mowing (phase 3).** Adds the safety board: e-stop, blade enable, lift/tilt. The blade goes back on once S1–S3 pass.
 
 | Area | MVP (build now) | Later (only if needed or wanted) |
 |---|---|---|
 | Front wheels | Stock Ryobi fixed wheels, skid steer | Printed casters → active steering |
 | Drive tyres | Stock 6.5" hoverboard tyres (try them first) | Printed TPU lug tyres (§3.1) |
-| Motor control | Salvaged hoverboard board + EFeru FOC + `hoverboard_foc` driver | VESC fallback |
-| Safety MCU | **Pico on perfboard/protoboard** + LSM6DSO breakout, v1 firmware fork | Custom safety/power PCB (§5) |
-| Blade cutoff | Relay/opto driven by the Pico GPIO with a pull-down, **RP2040 hardware watchdog** (a hang resets the chip, pins go to input, blade off), hardware e-stop in series | Dynamic (charge-pump) enable, hardware tilt switch, blade RPM sensing |
-| Emergency inputs | E-stop + 2 lift/tilt microswitches | Floating-cover bumper with hall sensors |
+| Motor control | Hovertrax LKS32 boards with our firmware, through the IOTA's onboard RP2040 (dual UART bridge) | VESC fallback |
+| Control | **Phone web app served by the IOTA** (§7.0): touch hold-to-drive joystick, speed cap, blade arm/start, live video | Physical sticks (Bluetooth gamepad, or the DJI RC-N3, §7.0); OpenMower takes over driving and the RC app stays as a manual mode |
+| Video | OAK-D Lite, on-camera encoded, streamed into the web app | The same process becomes the obstacle node (§7.4) |
+| Safety MCU | **The IOTA's onboard RP2040**, our own Pico SDK firmware (§5.2), wired through the safety/power PCB rev A (§5) | — |
+| Blade cutoff (M2) | Dynamic (charge-pump) enable from the RP2040 into PhotoMOS contacts, with pull-downs, the **RP2040 hardware watchdog** (a hang resets the chip, pins go to input, blade off) and the hardware e-stop in series | Hardware tilt switch, blade RPM sensing |
+| Emergency inputs | E-stop (M1), + 2 lift/tilt microswitches (M2) | Floating-cover bumper with hall sensors |
 | Power | 7S pack, off-the-shelf 12 V and 5 V buck modules, fuses, manual motor-power switch + e-stop contactor/MOSFET module | Integrated power stage with soft-start and current sensing on the PCB |
-| GNSS | LC29H(EA) + AUSCORS | UM980 |
-| Host software | IOTA, Ubuntu 24.04 + ROS-O, OpenMower built from source | — |
-| Map / control | openmower-gui in a browser | HA integration, schedules, notifications |
-| Obstacles | **None.** Supervised mowing only, lawn cleared before each mow | OAK-D pause, then avoidance |
+| Host software | IOTA, Ubuntu 24.04, the RC web service (Python) | ROS-O + OpenMower (phase 4 on) |
+| GNSS | **None** | LC29H(EA) + AUSCORS, then UM980 |
+| Obstacles | **None.** You drive and watch; the video is for viewing only | OAK-D pause, then avoidance |
 | Connectivity | WiFi | EM060K LTE, Tailscale, anti-theft |
 | Enclosure | A sealed off-the-shelf project box | Printed integrated bay |
 
-**Safety requirements S1–S3 and S7 (§5.3) apply to the MVP in full.** The MVP may only differ in *how* they're met (hardware watchdog instead of the dynamic enable). The blade stays off until they pass. **The MVP is never left unattended:** that needs obstacle detection (S5) first.
+**Safety requirements S1–S3, S7 and S8 (§5.3) apply to the MVP in full.** The MVP may only differ in *how* they're met (hardware watchdog instead of the dynamic enable). The blade stays off until S1–S3 pass. **The mower is only ever driven within sight**, never by video alone.
 
-**MVP done when:** the whole lawn is mowed on RTK from the GUI, with you watching, and the e-stop, lift and watchdog-kill tests pass.
+**MVP done when:** the whole lawn is mowed by remote control from the phone, and the e-stop, lift, link-loss and watchdog-kill tests pass.
 
 ---
 
 ## 2. Architecture
 
 ```
-                         ┌───────────────────────────────────────────────┐
-  AUSCORS NTRIP ────────►│ LattePanda IOTA (N150, Ubuntu 24.04, SSD)     │
-  Home Assistant ◄─MQTT─►│  ROS-O (Noetic-compatible) + open_mower_ros   │
-  Tailscale / LTE ──────►│  mosquitto · openmower-gui · obstacle node    │
-                         └──┬─────────┬─────────┬─────────┬──────────────┘
-                        USB │     USB │     USB │    USB3 │
-                 ┌──────────▼──┐ ┌────▼─────────▼───┐ ┌──▼─────────┐
-                 │ Safety/Power│ │ Hoverboard board │ │ OAK-D Lite │
-                 │ board (RP2040)│ │ (EFeru FOC fork) │ └────────────┘
-                 │ IMU, e-stop,  │ └──┬───────────┬───┘
-                 │               │  hub motor L  hub motor R
-                 │ blade enable  │                     ┌────────────┐
-                 └──┬─────────┬──┘     LC29H(EA) ─USB─►│ (to IOTA)  │
-                    │         │                        └────────────┘
-         7S robot pack    opto-isolated enable
-         (custom 18650)   ──► Ryobi blade controller (stock ONE+ batteries)
+                    ┌──────────────────────────────────────────────────────┐
+ AUSCORS NTRIP ────►│ LattePanda IOTA (N150, Ubuntu 24.04, SSD)            │
+ Home Assistant ◄──►│  MVP: RC web app · later: ROS-O + open_mower_ros     │
+ Tailscale / LTE ──►│ ┌──────────────────────────────┐  LTE board (header  │
+                    │ │ onboard RP2040 = safety MCU  │  USB pins), USB3 ──►│ OAK-D Lite
+                    │ │ wheel bridge + safety loop   │  USB ──► LC29H(EA)  │
+                    │ └──────────────┬───────────────┘                     │
+                    └────────────────┼─────────────────────────────────────┘
+                     GPIO header, 2×12 IDC ribbon
+                    ┌────────────────▼──────────────────────────┐
+                    │ Safety/power board (no MCU of its own)     │
+                    │ IMU, INA226, RS485 ◄── DALY BMS            │
+                    │ e-stop, emergency inputs, motor bus switch │
+                    │ dynamic blade enable → PhotoMOS            │
+                    └──┬──────────────┬──────────────┬───────────┘
+            7S robot pack      UART + power     isolated enable
+            (18650, BMS)       ▼          ▼     ──► Ryobi blade controller
+                         wheel L        wheel R      (stock ONE+ batteries)
+                      (LKS32 boards, our firmware)
 ```
 
 - **Two separate power domains.** The robot pack (7S) powers drive, compute and sensors. The stock Ryobi ONE+ batteries power only the blade. The two domains are linked only through an optocoupler or SSR.
 - **The safety MCU has the final say over the blade and drive.** The host can request the blade. It can't force the blade on.
+- **The safety MCU is the IOTA's onboard RP2040 (decided 2026-12-14).** It's a separate microcontroller running our own firmware, so it keeps running and enforces the heartbeat if Linux hangs. If the IOTA loses power or the ribbon comes off, pull-downs on the safety board turn blade and drive off. The protections that mustn't depend on any firmware stay in hardware: the e-stop cutting the motor bus and blade chain directly, the dynamic enable, and fail-safe defaults.
 
 ---
 
@@ -94,7 +103,9 @@ Background research, with citations: [`research/openmower-fit.md`](research/open
 
 ### 3.1 Printed drive tyres
 - **Base:** cut the stock solid rubber tyre off the 6.5" motor and print a TPU tyre that fits over the bare rotor rim.
-- **Size:** target ~190–210 mm outer diameter (lug tips) and ~60–80 mm wide. That is wider than the stock tyre for flotation on soft lawn, and lugs give a bigger effective radius than the 165 mm rim.
+- **Size:** **203 mm (8") outer diameter**, matching the mower's stock rear wheels so the deck sits level and the cutting-height holes line up (2026-12-14). ~60–80 mm wide, wider than the stock hoverboard tyre for flotation on soft lawn. Over the ~160 mm motor that's about 20 mm of tyre per side, so a rigid carrier ring plus a TPU tread (below) suits it better than solid TPU.
+- **Odometry at 203 mm:** circumference 0.638 m → **~141 hall ticks/m** (7.1 mm per tick); 1 m/s = 94 wheel rpm. The wheel firmware's `MOTOR_WHEEL_DIAMETER_MM` (and the lks32-hoverboard tools) are set to 203; re-measure the rolled circumference once the tyre is printed (drive a measured 10 m), then update the firmware constant and OpenMower's `ticks_per_m` together.
+- **Effect of the bigger wheel:** ~21% less push at the ground for the same motor current (160/203), so slopes take more current. Mowing at 0.3–0.4 m/s is only ~28–38 wheel rpm, right where the wheel firmware hands over from low-speed to interpolated hall angle (~28–30 rpm), the least smooth region in the F3 bench tests. Check it under load in F6 and move the hand-over lower if needed.
 - **Tread:** chevron or offset lugs 6–10 mm deep, in the style of commercial robot mower wheels. Orient the chevrons for forward traction, with open gaps between lugs so clippings and mud clear.
 - **Material:** TPU 95A for durability (TPU 85A grips better but is harder to print and wears faster). Print sidewall-down with several walls, no infill voids in the lugs.
 - **Retention:** the tyre has to transmit full motor torque.
@@ -146,26 +157,66 @@ Pack runtime is about 2–3 hours. **The blade batteries run out first** (about 
    - 7S → **12 V / 3 A** for the IOTA (it accepts 10–15 V on its PH2.0-4 input)
    - 7S → **5 V / 3 A** for the GNSS, fans and USB hub if needed
    - 3.3 V LDO for logic
-4. **Measurement:** INA226 (or similar) on the pack and on the motor bus. Divider on the pack voltage into an RP2040 ADC, in the 0.13-compatible arrangement the firmware expects.
-5. **MCU:** RP2040 + QSPI flash + USB-C (or a USB header to the IOTA), with SWD broken out. **Use the OpenMower 0.13 pin map wherever practical**, so the v1 firmware ports with minimal changes.
-6. **IMU:** LSM6DSO on SPI0 (GP4–7), mounted near the board's centre and away from the regulators.
-7. **Emergency inputs:** 4× hall/switch inputs (stop or lift), ESD-protected and pulled up to 3.3 V, on sealed connectors.
+4. **Measurement:** INA226 (or similar) on the pack and on the motor bus, on the I2C bus. Divider on the pack voltage into the RP2040's ADC (GP26).
+5. **MCU: none on this board.** The safety MCU is the **IOTA's onboard RP2040**, reached through its GPIO header (item 12). This board carries the series resistors, ESD protection, pull-downs and level-appropriate interfaces for it, plus an SWD debug header for that RP2040.
+6. **IMU:** LSM6DSO on I2C (GP6/7, over the ribbon at 100–400 kHz), mounted on this board near the robot's centre and away from the regulators.
+7. **Emergency inputs:** 3× hall/switch inputs (lift/tilt/stop), ESD-protected, pulled up to 3.3 V and RC-filtered, on sealed connectors. Wire them so a broken wire reads as "emergency".
 8. **Blade enable chain (hardware):**
    - **Dynamic enable:** the RP2040 outputs a ~1 kHz square wave, and a charge pump or retriggerable one-shot turns that into a DC enable. If the MCU freezes high or low, the blade drops out.
    - In series with: hardware e-stop contact, hardware tilt switch (optional), blade-arm jumper/key.
-   - **Output:** optocoupler or PhotoMOS SSR into the Ryobi enable circuit. Fully isolated, since it sits in a different power domain.
+   - **Output:** PhotoMOS SSR contacts into the Ryobi enable circuit. Fully isolated, since it sits in a different power domain. The bail switch is a signal-level microswitch (thin handle wiring; replacement parts are sold as microswitches, 2026-12-14), so a PhotoMOS (e.g. 60 V / 0.5 A class) can stand in for it. **Rev A provides 3 independent channels**, with footprints for either form A (NO) or form B (NC) parts, to cover a bail switch with redundant NO+NC contacts plus a start button.
    - Status LED and a readback of the actual chain state into the RP2040.
 9. **E-stop:** a mushroom NC switch that drops the motor bus enable and the blade chain directly. The RP2040 also reads its state.
-10. **Extras:** buzzer, NeoPixel status LED, rain sensor input, 2× spare GPIO/ADC, and an isolated input to measure blade battery voltage (stretch goal).
-11. **Connectors:** USB to IOTA, 12 V out to IOTA, 5 V out, motor board power, hall/emergency inputs, e-stop, Ryobi enable (isolated), IMU orientation marked on the silkscreen.
+10. **Extras:** status LED (GP28). All 17 exposed RP2040 pins are used, so buzzer, rain sensor, more LEDs and other non-critical I/O go on a small **I2C I/O expander** (e.g. TCA9534/PCA9555). Isolated blade-battery voltage input as a stretch goal. Nothing safety-critical goes through the expander.
+11. **Connectors:** IOTA GPIO ribbon, 12 V out to IOTA, 5 V out, motor board power + UART to each wheel master, emergency inputs, e-stop, BMS RS485, Ryobi enable (isolated), SWD debug header for the IOTA's RP2040, IMU orientation marked on the silkscreen.
+12. **IOTA GPIO harness (decided 2026-12-14):** one cable from the IOTA's GPIO header (its onboard RP2040) to this board, carrying:
+    - **Wheel L and R UARTs** (GP0/1, GP4/5), routed through the board to each wheel board's link connector (`R1 T1 G`; `12` stays master ↔ slave only), with series resistors and ESD protection.
+    - **BMS RS485:** an auto-direction transceiver on this board. Both hardware UARTs are taken by the wheels, so the RP2040 side is a **PIO UART**.
+    - **Safety signals and the I2C bus** (pin map below).
+    - Ground.
+    - **IOTA GPIO header** (2.54 mm, 2 × 18, from the LattePanda IOTA docs' I/O page). Columns 1–18, left to right:
+      - Top row: SPK+, SPK−, TXD, RXD, GND, 5V, GP0, GP1, GP2, GP3, GP4, GP5, GP6, GP26, GP27, GP28, 3.3V, RST
+      - Bottom row: 5V, D−, D+, GND, S0, S3, GP7, GP8, GP9, GP10, GP11, GP12, GP13, RUN, SWCLK, SWDIO, GND, SW
+      - RP2040 GPIOs are 3.3 V only, not 5 V tolerant.
+    - **LTE takes the header's USB (decided 2026-12-14):** the LattePanda 4G LTE expansion board (DFR1249, M.2 B-key 3042 + nano-SIM) stacks on the IOTA and plugs into the header's 4-pin USB group (bottom row, columns 1–4: 5V, D−, D+, GND). It stays as designed: no HS USB through our ribbon.
+    - **So the ribbon is a 2 × 12 IDC on columns 7–18 only**, leaving columns 1–6 free for the LTE board. That carries GP0–GP6, GP26–28, 3.3V, RST (top) and GP7–13, RUN, SWCLK, SWDIO, GND, SW (bottom). S0 (bottom, column 5) isn't on it; the RP2040 knows the host is alive from its USB heartbeat anyway. **Check physically that a 2 × 12 IDC fits beside the fitted LTE board**; fallback is 2.54 mm crimp housings.
+    - **RP2040 pin map** (all 17 exposed pins used):
 
-### 5.2 Firmware (fork of OpenMower `v1-fw`, `Firmware/LowLevel`)
-- New `HW_` pin-map block for this board.
-- `PACKET_SERIAL` → USB CDC.
-- **Add a `mow_requested` field to the heartbeat**, or a new packet ID (change both sides).
+      | Pin | Function |
+      |---|---|
+      | GP0 / GP1 | Wheel L: UART0 TX → board `R1`, RX ← board `T1` |
+      | GP2 / GP3 | BMS RS485: PIO UART TX / RX (auto-direction transceiver) |
+      | GP4 / GP5 | Wheel R: UART1 TX / RX |
+      | GP6 / GP7 | I2C1 SDA / SCL: IMU, INA226, I/O expander |
+      | GP8 | Blade dynamic enable (~1 kHz square wave) |
+      | GP9 | Drive enable: motor bus switch + wheel master power-on (pull-down = off) |
+      | GP10 | Blade chain readback |
+      | GP11 / GP12 / GP13 | Emergency inputs 1–3 |
+      | GP26 | Pack voltage (ADC) |
+      | GP27 | E-stop state readback (slow; the pin's 100 nF is fine) |
+      | GP28 | Status LED (slow) |
+      | RUN, SWCLK, SWDIO | SWD debug header on this board |
+      | SW | Panel power button for the IOTA (pull low = press) |
+
+    - **Other header notes:**
+      - The first flash of the RP2040 goes over SWD (BOOTSEL isn't on the header); after that the firmware's 1200-baud reset into the bootloader works.
+      - RST (pull low = reset the whole IOTA) is left unconnected.
+      - Don't power anything through the header's 5V outputs (0.5 A and 1.2 A, never to be joined); the IOTA has its own 12 V input.
+      - **GP26–28 each have a 100 nF capacitor to ground** for the ADC: only analog or slow signals there (as in the pin map), never UART, I2C or PWM.
+      - The RP2040 pins come out raw (no series resistors), so this board provides the series resistors and ESD protection.
+13. **Wheel master power-on:** a PhotoMOS contact across each master's `S+ S-` (button), driven by the motor-bus enable. Still to measure: the voltage across `S+`/`S-` open, and the current closed.
+
+**Tooling (decided 2026-12-14):** KiCad, fabricated and assembled by JLCPCB, so parts come from JLC's basic library where possible (extended where needed). Rev A goes straight to a PCB, with no perfboard stage.
+
+### 5.2 Firmware (IOTA RP2040: our own, Pico SDK)
+The bridge firmware in `firmware/rp2040-bridge` grows into the safety firmware. It's written on the Pico SDK; no fork of OpenMower's Arduino/PlatformIO `v1-fw`.
+- **USB CDC ports to the host:** Wheel L, Wheel R, BMS (RS485 pass-through), and a **control port** carrying the safety protocol: heartbeat, mow request, emergency state, IMU, pack/bus measurements.
+  - RC MVP: a simple protocol of our own between the RC service and the firmware.
+  - Phase 4: implement OpenMower's v1 low-level protocol on the control port, so `mower_comms_v1` works unchanged. Add a `mow_requested` field to the heartbeat, or a new packet ID (change both sides).
+- **Two cores:** core 0 runs USB and the UART bridging; core 1 runs the safety loop (emergency inputs, heartbeat age, blade and drive enables, IMU). The hardware watchdog covers both: a stalled core stops being fed and the chip resets.
 - `blade_enable = mow_requested && !emergency_latch && heartbeat_age < 500 ms`. Output the dynamic square wave only while that is true.
-- Drive-OK output: on when there's no emergency latch and the heartbeat is fresh.
-- Remove the sound module. Keep charging logic disabled or unpopulated.
+- Drive enable: on when there's no emergency latch and the heartbeat is fresh.
+- **The safety loop sits in the drive path:** on an emergency or a stale heartbeat it stops forwarding host bytes to the wheels and sends them zero-speed commands itself, at frame boundaries (so the wheel ports forward whole VESC frames, not raw bytes), as well as dropping the drive enable.
 - **Default state at power-up and reset: blade off, drive off.**
 
 ### 5.3 Safety requirements (test each one)
@@ -179,6 +230,7 @@ Pack runtime is about 2–3 hours. **The blade batteries run out first** (about 
 | S5 | Person/animal detected within X m → blade off and stop | Field test with a mannequin/dummy, never a person |
 | S6 | Bumper hit → stop, reverse, re-plan | Field test |
 | S7 | **The blade stays physically removed until S1–S3 pass** | Process rule |
+| S8 | Remote control: wheels stop within 0.5 s of releasing the joystick, of the phone's heartbeat stopping (app closed, phone locked, WiFi lost) or of the RC service dying; the blade stops on the same events (S1 timing). Blade start needs arm then start | Field test: release, lock the phone, turn off WiFi, kill the service, pull the IOTA's power |
 
 ### 5.4 Blade battery handling
 - Phase 1: when blade RPM or current drops (stretch: isolated measurement of the blade battery voltage), pause mowing and notify through HA. The user swaps batteries and resumes.
@@ -189,7 +241,7 @@ Pack runtime is about 2–3 hours. **The blade batteries run out first** (about 
 ## 6. Motors and drive
 
 - **Motors:** standard 6.5" hoverboard hub motors, 36 V / ~350 W class, hall-sensored, with printed TPU tyres (§3.1; see `BOM.md` for selection criteria).
-- **Speed range (estimate):** with ~0.6 m effective circumference at 7S, top speed is ≈ 3.5–4 m/s. Mowing is 0.3–0.4 m/s ≈ 30–40 wheel RPM.
+- **Speed range (estimate):** 203 mm wheel (0.638 m circumference). Unloaded top speed ≈ 15.4 rpm/V × 29.4 V ≈ 450 rpm ≈ 4.8 m/s, far above need. Mowing is 0.3–0.4 m/s ≈ 28–38 wheel rpm.
 
 > **Current direction (2026-12-13):**
 > - **Motors:** 4× 160 mm hub motors from 2× Razor Hovertrax Brights (24 V).
@@ -240,6 +292,20 @@ Pack runtime is about 2–3 hours. **The blade batteries run out first** (about 
 
 ## 7. Software
 
+### 7.0 Remote-control web app (MVP)
+- **Backend:** a small Python service on the IOTA (systemd unit), with its own built-in web server. It owns both wheel serial ports and speaks the VESC subset our wheel firmware implements (`lksvesc.py` from lks32-hoverboard is the starting point). It also talks to the safety firmware on the IOTA's RP2040 through its control port (heartbeat, emergency state, blade request; §5.2).
+- **Frontend:** a single page (installable PWA) opened on the phone over WiFi. Joystick → linear and angular speed → per-wheel speeds, the same mixing as `mower_comms_v1`. Shows wheel speeds, currents, faults, pack voltage, and per-cell BMS data over RS485 once the pack is built.
+- **Link safety (S8):**
+  - Hold-to-drive: releasing the joystick sends zero.
+  - The phone sends a heartbeat over a WebSocket every ~100 ms. The service commands zero speed if it misses them for ~300 ms. The wheel firmware's own command timeout is the backstop if the IOTA or the service hangs.
+  - Speed cap, starting at 0.5 m/s, raised once it handles well.
+  - Blade (M2): arm, then start; off on any link loss, joystick-independent; the e-stop and the safety MCU cut it whatever the software does.
+- **Video:** OAK-D Lite through the depthai SDK, encoded on the camera (MJPEG first, the simplest to put in a page; H.264/WebRTC later if latency bothers). Only one process can own the OAK-D, so this video service grows into the obstacle node (§7.4) rather than running beside it.
+- **Input:** touch controls in the page to start. Later, optionally:
+  - A Bluetooth phone-clip gamepad, read through the browser's Gamepad API (reliable on Android Chrome). Little extra work.
+  - The user's **DJI RC-N3** (sticks + phone holder). Not usable from the browser: plugged into a phone it is the USB host and talks Android accessory mode, which only DJI's app uses ("none detected" on a Gamepad API tester, 2026-12-14). It would need a native Android app speaking DJI's protocol, or a small USB host board (e.g. Pi Zero) on the controller reading the sticks and forwarding them over WiFi. On a PC it enumerates as a USB device (RC-N1 simulator projects read its sticks), so the stick data is reachable.
+- **When OpenMower arrives (phase 4):** it takes over the wheel ports. Driving by hand then goes through OpenMower (its joystick/teleop for area recording), and the RC service is retired or rebuilt on top of OpenMower as a manual mode.
+
 ### 7.1 Host OS
 - **Ubuntu 24.04** on the IOTA's SSD. Headless, with SSH, Tailscale and ModemManager (LTE failover with a lower route metric than WiFi).
 - **ROS:** ROS-O ("ROS One") packages for noble from `ros.packages.techfak.net`.
@@ -273,7 +339,7 @@ Pack runtime is about 2–3 hours. **The blade batteries run out first** (about 
 |---|---|
 | `open_mower_ros` | `hoverboard_foc` motor driver (§6.2); `mow_requested` in heartbeat |
 | `hoverboard-firmware-hack-FOC` | 7S config, tank steering, speed mode, hall tick counters + status byte in feedback |
-| `OpenMower` `v1-fw` | New HW pin map, USB CDC, dynamic blade enable, drive-OK output |
+| ~~`OpenMower` `v1-fw`~~ | Not forked: our own Pico SDK firmware on the IOTA's RP2040 implements the v1 low-level protocol instead (§5.2) |
 
 ### 7.4 Obstacle node (OAK-D Lite)
 - Python, using the **depthai SDK directly**. The depthai-ros ROS 1 branch is stale.
@@ -296,15 +362,16 @@ Pack runtime is about 2–3 hours. **The blade batteries run out first** (about 
 
 | Phase | Work | Exit criteria |
 |---|---|---|
-| | **Phases 0–4 are the MVP (§1a). Phases 5–7 pick from the "Later" column as needed.** | |
-| **0. Bench bring-up** | Pico + LSM6DSO breakout. Identify the hoverboard board, flash EFeru FOC, run the §6.4 test. Install ROS-O + OpenMower on the IOTA. | Firmware port talks to `mower_comms_v1`. Motors hold 30 RPM smoothly. Workspace builds. |
+| | **Phases 0–3 are the MVP (§1a): remote control. Phases 4–5 add autonomy; 6–8 pick from the "Later" column as needed.** | |
+| **0. Bench bring-up** | Wheel firmware F0–F5 on the LKS32 boards (lks32-hoverboard). RP2040 bridge flashed on the IOTA. Ubuntu on the IOTA. | Both wheels hold 30 RPM smoothly and answer drive commands through the IOTA's bridge. Command timeout stops them. |
 | **1. Teardown and measure** | Remove the handle; trace the bail switch/safety key circuit with a meter; measure deck, wheel mounts, CoG. | Blade enable interface documented. Bracket geometry sketched. |
-| **2. Drive base** | Rear motor brackets, motors, pack, safety board rev A (or perfboard), e-stop. **Blade removed.** | Teleop from the gamepad/GUI. S2 and S3 pass. Watchdog stops the robot when the host is killed. |
-| **3. Localization and map** | LC29H(EA) + AUSCORS, IMU orientation, `ticks_per_m`, antenna offset. Record the perimeter and zones. | RTK fix holds across the whole lawn. Repeated returns to a marked point are within 5 cm. |
-| **4. Autonomous mowing (blade on)** | Duty scale tuned, coverage paths, geofence tests. Refit the blade once S1 passes. | Full lawn mowed unattended (with you watching). S1 and S4 pass. |
-| **5. Perception** | OAK-D node stage A, bumper, then stage B. | S5 and S6 pass. Hose, toy and box placed in the lawn are avoided or paused for. |
-| **6. App and HA** | ha_openmower, dashboards, schedules, notifications, Tailscale, LTE failover. | Mow started from a phone off-site. Schedule runs. Alerts arrive. |
-| **7. Polish** | Safety board rev B, rain sensor, blade RPM/battery sensing, anti-theft alarm, enclosure sealing. | Runs a month of weekly mows without intervention beyond battery swaps. |
+| **2. RC driving (M1)** | Rear motor brackets, motors, pack, e-stop and motor-power switch. RC web app with joystick and OAK-D video (§7.0). **Blade removed.** | Drives the whole lawn smoothly from the phone. S2 and S8 (drive part) pass. Slopes, turning scrub, motor current/heat and runtime measured; speed loops re-tuned under load (wheel firmware F6). |
+| **3. RC mowing (M2)** | Safety/power board rev A with the safety firmware on the IOTA's RP2040: lift/tilt switches, blade enable, IMU. Blade arm/start in the app. Refit the blade once S1–S3 pass. | Whole lawn mowed by remote control. S1–S3 and S8 pass. |
+| **4. Localization and map** | ROS-O + OpenMower on the IOTA. LC29H(EA) + AUSCORS, IMU orientation, `ticks_per_m`, antenna offset. Record the perimeter and zones. | RTK fix holds across the whole lawn. Repeated returns to a marked point are within 5 cm. |
+| **5. Autonomous mowing** | Duty scale tuned, coverage paths, geofence tests. | Full lawn mowed autonomously (with you watching). S4 passes. |
+| **6. Perception** | OAK-D node stage A, bumper, then stage B. | S5 and S6 pass. Hose, toy and box placed in the lawn are avoided or paused for. |
+| **7. App and HA** | ha_openmower, dashboards, schedules, notifications, Tailscale, LTE failover. | Mow started from a phone off-site. Schedule runs. Alerts arrive. |
+| **8. Polish** | Safety board rev B, rain sensor, blade RPM/battery sensing, anti-theft alarm, enclosure sealing. | Runs a month of weekly mows without intervention beyond battery swaps. |
 
 ---
 
@@ -328,7 +395,7 @@ Pack runtime is about 2–3 hours. **The blade batteries run out first** (about 
 
 ## 10. Open questions
 
-- [ ] Ryobi bail switch / safety key: signal level, polarity, and does the controller expect a specific sequence?
+- [ ] Ryobi bail switch / safety key: confirmed signal-level microswitch (2026-12-14). Still to check at teardown: how many contacts (single NO, or NO+NC redundant), the voltage across them, and whether the controller expects a sequence (e.g. bail held, then start button). The 3 PhotoMOS channels on rev A are meant to cover any of these.
 - [ ] AUSCORS: nearest station mountpoint, port/TLS, GGA requirement. Location in Australia is assumed, not yet confirmed.
 - [ ] OpenMower Discord: v1 maintenance outlook, appetite for upstreaming a `hoverboard_foc` driver, anyone running on ROS-O.
 - [ ] Which hoverboard board(s) are on hand: MCU marking, single vs split, sideboard UART pinout.

@@ -17,7 +17,7 @@ Only purchases made for this project. Items already owned beforehand aren't coun
 | Item | Use |
 |---|---|
 | Ryobi OLM1840BL + ONE+ batteries | Platform; blade power |
-| LattePanda IOTA + M.2 SSD + 4G LTE adapter | Host computer, onboard RP2040 spare |
+| LattePanda IOTA + M.2 SSD + 4G LTE adapter (DFR1249) | Host computer; its onboard RP2040 is the wheel/BMS bridge and the safety MCU |
 | Quectel EM060K LTE modem | LTE failover; its standard GNSS (if this variant has it) for independent anti-theft tracking. Needs its own small active GNSS antenna plus LTE antennas. |
 | Radxa ROCK 5T | Spare / alternative host |
 | Luxonis OAK-D Lite | Obstacle detection |
@@ -36,8 +36,7 @@ Only purchases made for this project. Items already owned beforehand aren't coun
 | *Fallback:* VESC-firmware single ESC, 50 A class | (2) | $60–120 ea | Only if the hoverboard board route fails (PLAN.md §6.3) |
 | **RTK GNSS receiver:** Quectel **LC29H(EA)** breakout with USB-UART | 1 | $30–60 | Chosen to start. NMEA mode. UM980 is the drop-in upgrade (see note below). Source: [AliExpress 1005006724660554](https://www.aliexpress.com/i/1005006724660554.html) |
 | **L1/L2/L5** multiband GNSS antenna + ground plane | 1 | $40–80 | Covers L1/L5 for the LC29H now and L2 for a later UM980 or F9P |
-| LSM6DSO breakout (bench/proto only) | 1 | $10–20 | The final version goes on the safety board |
-| Raspberry Pi Pico (bench/proto) | 2 | $5 ea | Firmware dev before the custom board |
+| ~~LSM6DSO breakout, Raspberry Pi Pico (bench/proto)~~ | — | — | Not needed: no perfboard stage, and the safety MCU is the IOTA's own RP2040 (PLAN.md §5) |
 | *Later, if skid steer is bad:* swivel casters, ~150–200 mm | (2) | $20–40 | Or printed forks + TPU tyres. Phase 1 uses the stock fixed front wheels |
 | E-stop, NC mushroom, IP65 | 1 | $10–20 | Wired directly into the hardware chains |
 | Hall sensors + magnets (bumper/lift) | 4–6 | $10 | e.g. A3144/DRV5032 + N52 discs |

@@ -19,6 +19,14 @@ invert = false
 port = "/dev/mower-wheel-r"
 invert = true
 
+[drive]
+# When stopped: "brake" (dynamic brake: resistance grows with speed),
+# "hold" (active position hold: stays put, also on slopes) or "free" (motors
+# released, push by hand). Switchable from the page; this is the start-up default.
+# Hold and free start 1 s after the last drive. Free only while a phone is
+# connected; losing the link brakes. Hold stays on if the link is lost.
+idle = "brake"
+
 [limits]
 max_speed = 0.5   # m/s; raise once it handles well
 max_turn = 1.5    # rad/s at full deflection

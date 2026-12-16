@@ -96,7 +96,10 @@ for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) {
   });
 }
 
-$("stop").addEventListener("pointerdown", (e) => { e.preventDefault(); stopAll(); });$("cap").addEventListener("input", (e) => {
+$("stop").addEventListener("pointerdown", (e) => { e.preventDefault(); stopAll(); });for (const id of ["idle-brake", "idle-hold", "idle-free"]) {
+  $(id).addEventListener("click", (e) => send({ t: "idle", mode: e.currentTarget.dataset.mode }));
+}
+$("cap").addEventListener("input", (e) => {
   cap = Number(e.target.value) / 100;
   $("capv").textContent = `${e.target.value}%`;
 });
@@ -112,6 +115,9 @@ function showTelemetry(m) {
   const ctrlText = { you: "you're driving", other: "another phone is driving", none: "no driver" };
   setPill("ctrl", ctrlText[m.control] || m.control,
           m.control === "you" ? (m.link_ok ? "ok" : "warn") : m.control === "other" ? "warn" : "");
+  for (const mode of ["brake", "hold", "free"]) {
+    $(`idle-${mode}`).classList.toggle("on", m.idle === mode);
+  }
   let volts = null;
   for (const side of ["left", "right"]) {
     const w = m.wheels[side];
@@ -129,7 +135,8 @@ function showTelemetry(m) {
       rows.push(["current", `${t.amps.toFixed(2)} A`]);
       rows.push(["fault", t.fault, t.fault !== "none"]);
     }
-    rows.push(["command", `${w.command.toFixed(2)} m/s`]);
+    const actionText = { release: "freewheel", hold: "hold", brake: "brake" };
+    rows.push(["command", actionText[w.action] || `${w.command.toFixed(2)} m/s`]);
     dl.innerHTML = rows.map(([k, v, bad]) =>
       `<dt>${k}</dt><dd${bad ? ' class="fault"' : ""}>${v}</dd>`).join("");
   }

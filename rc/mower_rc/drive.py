@@ -8,10 +8,21 @@ Pure logic, no I/O, so it can be unit-tested.
   aren't jerky (slowing is allowed to be faster than speeding up).
 - Releasing the joystick, STOP, or a lost link is NOT ramped: the wheels get zero
   at once (the server resets the ramps), to meet S8's 0.5 s stop.
+- When stopped, the wheels hold a dynamic brake by default. Other modes, both
+  only once RELEASE_DELAY_S has passed since the last drive (so the wheel firmware
+  stops the mower first) and while the joystick isn't held:
+  - "hold": active position hold. Kept even if the link is lost: standing still
+    is the safe state.
+  - "free": release the motors. Only while the link is fresh; losing the link
+    falls back to the brake, so a mower on a slope doesn't roll away.
 """
 from dataclasses import dataclass
 
 HEARTBEAT_TIMEOUT_S = 0.3
+# Freewheel is only allowed this long after the last drive, so releasing the
+# joystick still stops the mower first (the wheel firmware stops it actively).
+RELEASE_DELAY_S = 1.0
+IDLE_MODES = ("brake", "hold", "free")
 
 
 @dataclass
@@ -50,13 +61,31 @@ def mix(fwd: float, turn: float, lim: Limits):
 class Commander:
     """Holds the controller's latest command and decides what the wheels may do."""
 
-    def __init__(self, limits: Limits):
+    def __init__(self, limits: Limits, idle_mode: str = "brake"):
         self.limits = limits
         self.fwd = 0.0
         self.turn = 0.0
         self.hold = False
         self.cap = 1.0              # extra speed cap from the page, 0..1 of max_speed
         self.last_hb = None         # monotonic time of the last heartbeat
+        self.last_drive = None      # monotonic time we last commanded motion
+        self.idle_mode = idle_mode if idle_mode in IDLE_MODES else "brake"
+
+    def set_idle_mode(self, mode: str):
+        if mode in IDLE_MODES:
+            self.idle_mode = mode
+
+    def idle_action(self, now: float) -> str:
+        """While not driving: "brake", "hold" or "release" (freewheel)."""
+        if self.hold:
+            return "brake"
+        if self.last_drive is not None and now - self.last_drive < RELEASE_DELAY_S:
+            return "brake"          # still stopping
+        if self.idle_mode == "hold":
+            return "hold"
+        if self.idle_mode == "free" and self.link_ok(now):
+            return "release"
+        return "brake"
 
     def heartbeat(self, now: float, fwd: float, turn: float, hold: bool, cap: float = 1.0):
         self.last_hb = now
@@ -81,6 +110,7 @@ class Commander:
         """(left, right) m/s the wheels should be heading for right now."""
         if not self.driving(now):
             return 0.0, 0.0
+        self.last_drive = now
         left, right = mix(self.fwd, self.turn, self.limits)
         return left * self.cap, right * self.cap
 

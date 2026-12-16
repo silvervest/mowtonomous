@@ -1,6 +1,6 @@
 import unittest
 
-from mower_rc.drive import HEARTBEAT_TIMEOUT_S, Commander, Limits, Ramp, mix
+from mower_rc.drive import HEARTBEAT_TIMEOUT_S, RELEASE_DELAY_S, Commander, Limits, Ramp, mix
 
 LIM = Limits(max_speed=0.5, max_turn=1.5, track_m=0.45, accel=0.8, decel=2.0)
 
@@ -72,6 +72,55 @@ class TestCommander(unittest.TestCase):
         c = Commander(LIM)
         c.heartbeat(10.0, 1.0, 0.0, True, cap=7)
         self.assertEqual(c.target(10.01), (0.5, 0.5))
+
+
+class TestIdleMode(unittest.TestCase):
+    def test_brake_by_default(self):
+        c = Commander(LIM)
+        c.heartbeat(10.0, 0, 0, False)
+        self.assertEqual(c.idle_action(10.05), "brake")
+
+    def test_free_when_connected_and_idle(self):
+        c = Commander(LIM, "free")
+        c.heartbeat(10.0, 0, 0, False)
+        self.assertEqual(c.idle_action(10.05), "release")
+
+    def test_hold_when_idle(self):
+        c = Commander(LIM, "hold")
+        c.heartbeat(10.0, 0, 0, False)
+        self.assertEqual(c.idle_action(10.05), "hold")
+
+    def test_idle_modes_wait_after_driving(self):
+        for mode, want in (("free", "release"), ("hold", "hold")):
+            c = Commander(LIM, mode)
+            c.heartbeat(10.0, 1.0, 0, True)
+            c.target(10.0)                              # drove at t=10.0
+            c.heartbeat(10.1, 0, 0, False)              # released the joystick
+            self.assertEqual(c.idle_action(10.2), "brake")      # still stopping
+            c.heartbeat(10.0 + RELEASE_DELAY_S, 0, 0, False)
+            self.assertEqual(c.idle_action(10.0 + RELEASE_DELAY_S + 0.01), want)
+
+    def test_never_idle_mode_while_holding_joystick(self):
+        for mode in ("free", "hold"):
+            c = Commander(LIM, mode)
+            c.heartbeat(10.0, 0, 0, True)
+            self.assertEqual(c.idle_action(10.05), "brake")
+
+    def test_link_loss_free_brakes_hold_keeps_holding(self):
+        late = 10.0 + HEARTBEAT_TIMEOUT_S + 0.01
+        c = Commander(LIM, "free")
+        c.heartbeat(10.0, 0, 0, False)
+        self.assertEqual(c.idle_action(late), "brake")
+        c = Commander(LIM, "hold")
+        c.heartbeat(10.0, 0, 0, False)
+        self.assertEqual(c.idle_action(late), "hold")
+
+    def test_bad_mode_ignored(self):
+        c = Commander(LIM, "nonsense")
+        self.assertEqual(c.idle_mode, "brake")
+        c.set_idle_mode("free")
+        c.set_idle_mode("bogus")
+        self.assertEqual(c.idle_mode, "free")
 
 
 class TestRamp(unittest.TestCase):

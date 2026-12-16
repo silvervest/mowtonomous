@@ -29,6 +29,16 @@ class TestVesc(unittest.TestCase):
         self.assertEqual(struct.unpack(">i", f[3:7])[0], 30000)
         self.assertEqual(f[-1], 3)
 
+    def test_release_encoding(self):
+        f = vesc.release()
+        self.assertEqual(f[2], vesc.COMM_SET_CURRENT)
+        self.assertEqual(struct.unpack(">i", f[3:7])[0], 0)
+
+    def test_hold_encoding(self):
+        f = vesc.hold()
+        self.assertEqual(f[2], vesc.COMM_SET_HANDBRAKE)
+        self.assertEqual(len(f), 10)
+
     def test_parser_roundtrip_with_garbage_and_split(self):
         payload = values_payload(erpm=15 * 28, volts=23.9, fault=100)
         data = b"\x00\xff\x02" + vesc.frame(payload) + b"\x55"

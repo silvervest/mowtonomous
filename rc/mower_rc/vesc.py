@@ -1,14 +1,18 @@
 """VESC UART protocol subset spoken by the lks32-hoverboard wheel firmware.
 
 Frame: 0x02, len, payload, CRC16-XMODEM (big-endian), 0x03.
-Only the three commands OpenMower's xesc_mini driver uses are implemented.
-SET_DUTY carries the wheel's target speed in m/s (x 100000), not a duty cycle.
+The three commands OpenMower's xesc_mini driver uses, plus SET_CURRENT 0 and
+SET_HANDBRAKE. SET_DUTY carries the wheel's target speed in m/s (x 100000), not a
+duty cycle; zero stops the wheel and then holds a dynamic brake. SET_CURRENT 0
+releases the motor so the wheel freewheels. SET_HANDBRAKE holds it in place.
 """
 import struct
 
 COMM_FW_VERSION = 0
 COMM_GET_VALUES = 4
 COMM_SET_DUTY = 5
+COMM_SET_CURRENT = 6   # only 0 is supported: release the motor (freewheel)
+COMM_SET_HANDBRAKE = 10  # active hold at the current position (value ignored)
 
 POLE_PAIRS = 15
 WHEEL_DIAMETER_M = 0.203  # must match MOTOR_WHEEL_DIAMETER_MM in the wheel firmware
@@ -37,6 +41,16 @@ def frame(payload: bytes) -> bytes:
 
 def set_duty(mps: float) -> bytes:
     return frame(struct.pack(">Bi", COMM_SET_DUTY, int(round(mps * 100000))))
+
+
+def release() -> bytes:
+    """SET_CURRENT 0: outputs off, the wheel freewheels (still a keepalive)."""
+    return frame(struct.pack(">Bi", COMM_SET_CURRENT, 0))
+
+
+def hold() -> bytes:
+    """SET_HANDBRAKE: hold the wheel where it is (still a keepalive)."""
+    return frame(struct.pack(">Bi", COMM_SET_HANDBRAKE, 0))
 
 
 def get_values() -> bytes:

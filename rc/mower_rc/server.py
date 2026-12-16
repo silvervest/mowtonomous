@@ -26,9 +26,9 @@ log = logging.getLogger("mower_rc")
 class Drive:
     """Thread-safe bridge between the web side (heartbeats) and the wheel threads."""
 
-    def __init__(self, limits: Limits):
+    def __init__(self, limits: Limits, idle_mode: str):
         self._lock = threading.Lock()
-        self.cmd = Commander(limits)
+        self.cmd = Commander(limits, idle_mode)
         self.ramps = {"left": Ramp(limits), "right": Ramp(limits)}
         self._last = {"left": None, "right": None}
 
@@ -44,20 +44,29 @@ class Drive:
         with self._lock:
             return self.cmd.link_ok(time.monotonic())
 
-    def wheel_target(self, side: str) -> float:
+    def set_idle_mode(self, mode: str):
+        with self._lock:
+            self.cmd.set_idle_mode(mode)
+
+    def idle_mode(self) -> str:
+        with self._lock:
+            return self.cmd.idle_mode
+
+    def wheel_command(self, side: str):
+        """(speed m/s, action): action is "speed", "brake", "hold" or "release"."""
         now = time.monotonic()
         with self._lock:
             if not self.cmd.driving(now):
                 # Released, stopped or link lost: zero at once, no ramp (S8).
                 self.ramps[side].reset()
                 self._last[side] = now
-                return 0.0
+                return 0.0, self.cmd.idle_action(now)
             left, right = self.cmd.target(now)
             target = left if side == "left" else right
             last = self._last[side]
             dt = 0.02 if last is None else min(now - last, 0.1)
             self._last[side] = now
-            return self.ramps[side].step(target, dt)
+            return self.ramps[side].step(target, dt), "speed"
 
 
 class Controller:
@@ -87,14 +96,14 @@ def make_app(cfg: dict) -> web.Application:
     token = str(cfg["server"].get("token", "") or "")
     if not token:
         log.warning("no token configured: any page on the network can drive")
-    drive = Drive(limits)
+    drive = Drive(limits, str(cfg.get("drive", {}).get("idle", "brake")))
     ctrl = Controller()
 
     wheels = {}
     for side in ("left", "right"):
         w = cfg["wheels"][side]
         wheels[side] = WheelLink(side, w["port"], bool(w.get("invert", False)),
-                                 lambda s=side: drive.wheel_target(s))
+                                 lambda s=side: drive.wheel_command(s))
 
     def authorised(request) -> bool:
         if not token:
@@ -121,6 +130,7 @@ def make_app(cfg: dict) -> web.Application:
                     "t": "tele",
                     "control": "you" if ctrl.owner is ws else ("other" if ctrl.owner else "none"),
                     "link_ok": drive.link_ok(),
+                    "idle": drive.idle_mode(),
                     "limits": {"max_speed": limits.max_speed},
                     "wheels": {s: wl.status() for s, wl in wheels.items()},
                 }
@@ -147,6 +157,11 @@ def make_app(cfg: dict) -> web.Application:
                 elif kind == "stop":
                     # Any connected page may stop the mower.
                     drive.stop()
+                elif kind == "idle":
+                    # Brake or freewheel when stopped: the driving page, or any page
+                    # while nobody is driving.
+                    if ctrl.owner is None or ctrl.owner is ws:
+                        drive.set_idle_mode(str(d.get("mode", "")))
                 elif kind == "release":
                     if ctrl.owner is ws:
                         drive.stop()

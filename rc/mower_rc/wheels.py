@@ -1,9 +1,10 @@
 """One thread per wheel: the OpenMower-style 50 Hz loop over the RP2040 bridge port.
 
-Every 20 ms: send SET_DUTY (target speed, m/s) and GET_VALUES, read replies.
-When nothing should move, it keeps sending zero rather than going quiet, so the
-wheel firmware's own command timeout only trips if this service or the IOTA dies,
-and a latched fault clears by itself (it needs 0.5 s of zero commands).
+Every 20 ms: send SET_DUTY (target speed, m/s; zero = brake), or SET_HANDBRAKE
+(hold) or SET_CURRENT 0 (freewheel), plus GET_VALUES, and read replies. When nothing should move it keeps sending zero
+(or release) rather than going quiet, so the wheel firmware's own command timeout
+only trips if this service or the IOTA dies, and a latched fault clears by itself
+(it needs 0.5 s of zero/release commands).
 The port is reopened automatically if it disappears (bridge unplugged, reflashed).
 """
 import logging
@@ -23,7 +24,9 @@ log = logging.getLogger(__name__)
 
 class WheelLink(threading.Thread):
     def __init__(self, name: str, port: str, invert: bool, target_fn):
-        """target_fn() -> this wheel's speed in m/s, forward positive, called every period."""
+        """target_fn() -> (speed m/s forward-positive, action), called every period.
+        action: "speed"/"brake" send SET_DUTY (brake = zero), "hold" SET_HANDBRAKE,
+        "release" SET_CURRENT 0 (freewheel)."""
         super().__init__(name=f"wheel-{name}", daemon=True)
         self.wheel = name
         self.port = port
@@ -34,6 +37,7 @@ class WheelLink(threading.Thread):
         self._tele = None
         self._last_rx = None
         self._sent = 0.0
+        self._action = "brake"
         self.port_open = False
 
     def stop(self):
@@ -44,13 +48,15 @@ class WheelLink(threading.Thread):
             tele = dict(self._tele) if self._tele else None
             last_rx = self._last_rx
             sent = self._sent
+            action = self._action
         online = last_rx is not None and time.monotonic() - last_rx < ONLINE_S
         if tele:
             # Report in the robot's frame: forward positive for both wheels.
             for k in ("rpm", "mps", "duty", "amps"):
                 tele[k] *= self.sign
             tele["tacho"] = int(tele["tacho"] * self.sign)
-        return {"port_open": self.port_open, "online": online, "command": sent, "tele": tele}
+        return {"port_open": self.port_open, "online": online, "command": sent,
+                "action": action, "tele": tele}
 
     def _open(self):
         try:
@@ -75,10 +81,18 @@ class WheelLink(threading.Thread):
                 parser = vesc.Parser()
                 next_t = time.monotonic()
             try:
-                cmd = float(self.target_fn())
-                ser.write(vesc.set_duty(cmd * self.sign) + vesc.get_values())
+                cmd, action = self.target_fn()
+                cmd = float(cmd)
+                if action == "release":
+                    out = vesc.release()
+                elif action == "hold":
+                    out = vesc.hold()
+                else:
+                    out = vesc.set_duty(cmd * self.sign)
+                ser.write(out + vesc.get_values())
                 with self._lock:
                     self._sent = cmd
+                    self._action = action
                 for p in parser.feed(ser.read(4096)):
                     if p and p[0] == vesc.COMM_GET_VALUES:
                         try:

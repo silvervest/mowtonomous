@@ -36,3 +36,8 @@ main { display: flex; flex-direction: column; gap: 8px; padding: 0 8px 8px; }
 label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
 input[type=range] { width: 100%; }
 #blade.disabled { color: var(--muted); font-size: 12px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+.seg span { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.seg button { padding: 10px 0; border: 0; border-radius: 8px; background: var(--panel);
+  color: var(--text); font-size: 14px; }
+.seg button.on { background: var(--accent); color: #10161a; font-weight: 700; }

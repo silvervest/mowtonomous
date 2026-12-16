@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1b1f1d">
+<title>Mower RC</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <span id="conn" class="pill bad">offline</span>
+  <span id="ctrl" class="pill">—</span>
+  <span id="volts" class="pill">— V</span>
+</header>
+
+<main>
+  <section id="video">
+    <div class="placeholder">Camera (OAK-D Lite) comes later</div>
+  </section>
+
+  <section id="wheels">
+    <div class="wheel" id="w-left"><h2>Left</h2><dl></dl></div>
+    <div class="wheel" id="w-right"><h2>Right</h2><dl></dl></div>
+  </section>
+
+  <section id="controls">
+    <div id="pad"><div id="knob"></div></div>
+    <div id="side">
+      <button id="stop">STOP</button>
+      <label>Speed <output id="capv">50%</output>
+        <input id="cap" type="range" min="20" max="100" step="10" value="50">
+      </label>
+      <div id="blade" class="disabled">Blade: not fitted (M2)</div>
+    </div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

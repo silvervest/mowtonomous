@@ -1,3 +1,4 @@
 # Files that run on the IOTA (Linux) must keep LF line endings on any checkout.
 iota/** text eol=lf
+rc/** text eol=lf
 *.sh text eol=lf

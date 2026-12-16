@@ -19,6 +19,8 @@ A DIY autonomous lawn mower: a cordless **Ryobi OLM1840BL** push mower converted
 
 - [`PLAN.md`](PLAN.md): full plan (architecture, mechanical, electrical, the safety-board spec, software, phases, risks).
 - [`BOM.md`](BOM.md): parts list, owned items, running spend.
+- [`rc/`](rc/): the phone remote-control app served by the IOTA (MVP control).
+- [`iota/failover/`](iota/failover/README.md): WiFi/LTE failover for the IOTA.
 - [`research/openmower-fit.md`](research/openmower-fit.md): how OpenMower fits custom hardware:
   - motor controller (ESC) types
   - the low-level MCU firmware

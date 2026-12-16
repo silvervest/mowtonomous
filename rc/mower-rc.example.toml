@@ -1,0 +1,27 @@
+# Mower RC service config. install.sh copies this to /etc/mower-rc.toml.
+# Page: http://<iota>:8080/
+
+[server]
+host = "0.0.0.0"
+port = 8080
+# Empty = no authentication: anyone who can reach the IOTA (home LAN, tailnet) can drive.
+# To require one, set a token and open the page once as http://<iota>:8080/?token=<token>;
+# the phone remembers it.
+token = ""
+
+# The RP2040 bridge's two ports (udev names from 99-mower-bridge.rules).
+# invert = true on the wheel mounted mirrored, so forward is positive for both.
+[wheels.left]
+port = "/dev/mower-wheel-l"
+invert = false
+
+[wheels.right]
+port = "/dev/mower-wheel-r"
+invert = true
+
+[limits]
+max_speed = 0.5   # m/s; raise once it handles well
+max_turn = 1.5    # rad/s at full deflection
+track_m = 0.45    # distance between drive-wheel contact patches: measure on the mower
+accel = 0.8       # m/s^2 speeding up
+decel = 2.0       # m/s^2 slowing down

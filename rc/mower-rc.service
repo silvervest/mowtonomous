@@ -1,0 +1,25 @@
+[Unit]
+Description=Mower RC web service (phone remote control)
+# Deliberately not after network-online.target: it listens on all interfaces
+# from start-up and is reachable whenever WiFi comes up.
+After=network.target
+
+[Service]
+Type=simple
+User=mower-rc
+Group=mower-rc
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/mower-rc
+ExecStart=/usr/bin/python3 -m mower_rc.server --config /etc/mower-rc.toml
+Restart=always
+RestartSec=2
+# Hardening: it only needs its own files, the serial ports and the network.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

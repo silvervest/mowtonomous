@@ -1,0 +1,4 @@
+# Stable names for the IOTA RP2040 bridge's serial ports (USB CAFE:4D57).
+# Interface 00 = "Wheel L", 02 = "Wheel R".
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4d57", ENV{ID_USB_INTERFACE_NUM}=="00", SYMLINK+="mower-wheel-l", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4d57", ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="mower-wheel-r", GROUP="dialout", MODE="0660"

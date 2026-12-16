@@ -294,6 +294,7 @@ The bridge firmware in `firmware/rp2040-bridge` grows into the safety firmware. 
 ## 7. Software
 
 ### 7.0 Remote-control web app (MVP)
+**Built: [`rc/`](rc/)** (2026-12-16), running on the IOTA as `mower-rc.service` at `http://<iota>:8080/`. Drives board 1 from a phone. Uses Debian's aiohttp + pyserial, one 50 Hz thread per wheel port, and a heartbeat timeout of 300 ms. Releasing the joystick stops the wheel in ~0.3 s; losing the link stops it in ~0.6 s, so S8's 0.5 s still needs the timeout cut to ~0.2 s. Token authentication is off for now (private LAN/tailnet); setting a token in `/etc/mower-rc.toml` turns it on.
 - **Backend:** a small Python service on the IOTA (systemd unit), with its own built-in web server. It owns both wheel serial ports and speaks the VESC subset our wheel firmware implements (`lksvesc.py` from lks32-hoverboard is the starting point). It also talks to the safety firmware on the IOTA's RP2040 through its control port (heartbeat, emergency state, blade request; §5.2).
 - **Frontend:** a single page (installable PWA) opened on the phone over WiFi. Joystick → linear and angular speed → per-wheel speeds, the same mixing as `mower_comms_v1`. Shows wheel speeds, currents, faults, pack voltage, and per-cell BMS data over RS485 once the pack is built.
 - **Link safety (S8):**

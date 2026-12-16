@@ -1,0 +1,106 @@
+#!/bin/sh
+# /usr/local/sbin/wifi-lte-failover-reconcile
+#
+# WiFi/LTE failover for the mower's IOTA. Run every 15 s by wifi-lte-failover.timer.
+#
+# Layout it assumes:
+#   - WiFi (wlp1s0) is on ifupdown + wpa_supplicant + dhcpcd, not NetworkManager.
+#   - LTE (wwp0s20f0u4i4) is on NetworkManager (modem only), connection `lte-mdata`:
+#     ALDImobile/Telstra APN mdata.net.au, IPv6-only, `ipv6.never-default yes`. So the
+#     LTE v6 default route is absent and is added here only when WiFi is down, using the
+#     gateway from ModemManager's IPv6 bearer.
+#
+# Reconciles the desired state on every run (idempotent):
+#   WiFi up   -> State A: direct WiFi, no exit node, no LTE v6 default.
+#   WiFi down -> State B: all internet through the ucg-ultra Tailscale exit node
+#                (fail-closed, and the only way to reach IPv4 from an IPv6-only
+#                carrier), with the LTE v6 default added so the tunnel can reach home.
+set -u
+
+WIFI=wlp1s0
+LTE=wwp0s20f0u4i4
+EXIT_NODE=ucg-ultra            # tailnet name of the home gateway's exit node
+LTE_METRIC=700
+DEBOUNCE=2                     # WiFi-down cycles required before committing to State B
+STATE_DIR=/var/lib/wifi-lte-failover
+DOWN_COUNT="$STATE_DIR/wifi-down-count"
+LOCK_FILE=/run/wifi-lte-failover.lock
+
+mkdir -p "$STATE_DIR"
+
+# Serialise runs.
+exec 9>"$LOCK_FILE"
+flock -n 9 || exit 0
+
+log() { logger -t wifi-lte-failover -- "$*"; }
+
+# WiFi counts as up only if it has carrier AND owns a v4 default route.
+# "Associated but no DHCP" doesn't count.
+wifi_up() {
+    [ "$(cat "/sys/class/net/$WIFI/carrier" 2>/dev/null)" = "1" ] || return 1
+    ip -4 route show default dev "$WIFI" 2>/dev/null | grep -q '^default' || return 1
+    return 0
+}
+
+# IPv6 gateway from ModemManager's IPv6 data bearer. Echoes the gateway or nothing.
+lte_v6_gw() {
+    m=$(mmcli -L 2>/dev/null | grep -oE '/Modem/[0-9]+' | head -1); m=${m##*/}
+    [ -n "$m" ] || return 0
+    for bp in $(mmcli -m "$m" 2>/dev/null | grep -oE '/Bearer/[0-9]+'); do
+        info=$(mmcli -b "${bp##*/}" 2>/dev/null)
+        printf '%s\n' "$info" | grep -qi 'ip type: ipv6' || continue
+        printf '%s\n' "$info" | sed -n 's/.*gateway: *\([0-9A-Fa-f:][0-9A-Fa-f:]*\).*/\1/p' | head -1
+        return 0
+    done
+}
+
+add_lte_default() {
+    ip -6 route show default 2>/dev/null | grep -q "dev $LTE" && return 0
+    gw=$(lte_v6_gw)
+    if [ -n "$gw" ]; then
+        ip -6 route replace default via "$gw" dev "$LTE" metric "$LTE_METRIC" 2>/dev/null \
+            && log "state=B added LTE v6 default via $gw"
+    else
+        # Fallback: on-link device route.
+        ip -6 route replace default dev "$LTE" metric "$LTE_METRIC" 2>/dev/null \
+            && log "state=B added LTE v6 default (on-link, no gw)"
+    fi
+}
+
+del_lte_default() {
+    if ip -6 route show default 2>/dev/null | grep -q "dev $LTE"; then
+        ip -6 route del default dev "$LTE" 2>/dev/null && log "state=A removed LTE v6 default"
+    fi
+}
+
+# Tailscale stores the resolved ExitNodeID; ExitNodeIP is cleared once resolved. Check ID.
+exit_node_id() {
+    tailscale debug prefs 2>/dev/null | sed -n 's/.*"ExitNodeID": *"\([^"]*\)".*/\1/p'
+}
+
+if wifi_up; then
+    # STATE A: direct WiFi
+    rm -f "$DOWN_COUNT"
+    del_lte_default
+    if [ -n "$(exit_node_id)" ]; then
+        tailscale set --exit-node= 2>/dev/null && log "state=A cleared exit node"
+    fi
+else
+    # WiFi down: debounce so a transient blip doesn't force failover.
+    n=$(cat "$DOWN_COUNT" 2>/dev/null || echo 0)
+    n=$((n + 1))
+    printf '%s\n' "$n" > "$DOWN_COUNT"
+    if [ "$n" -lt "$DEBOUNCE" ]; then
+        log "wifi down (cycle $n/$DEBOUNCE), confirming before failover"
+        exit 0
+    fi
+
+    # STATE B: LTE through the Tailscale exit node (fail-closed)
+    add_lte_default
+    if [ -z "$(exit_node_id)" ]; then
+        tailscale set --exit-node="$EXIT_NODE" --exit-node-allow-lan-access=true 2>/dev/null \
+            && log "state=B set exit node $EXIT_NODE"
+    fi
+fi
+
+exit 0

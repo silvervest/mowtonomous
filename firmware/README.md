@@ -28,7 +28,9 @@ cmake --build rp2040-bridge/build      # -> rp2040-bridge/build/rp2040_bridge.uf
   - On Linux: `/dev/serial/by-id/usb-mower_Mower_Wheel_Bridge_<serial>-if00` (L) and `-if02` (R).
   - VID `0xCAFE` is TinyUSB's private-use example VID. Fine for a personal device, not for distribution.
 - **UARTs:** each port is passed straight through at 115200 8N1. Wheel L ↔ uart0 (GP0 TX / GP1 RX); wheel R ↔ uart1 (GP4 TX / GP5 RX).
-- **Boot stage 2:** the generic 03h variant, because the IOTA's flash part is unknown.
+- **Boot stage 2:** the Pico default (`boot2_w25q080`), the same as the IOTA's factory MicroPython (a standard Pico build). The generic 03h variant never reached `main()` on the IOTA.
+- **Crystal:** built with `PICO_XOSC_STARTUP_DELAY_MULTIPLIER=64`, the usual margin for third-party boards.
+- **LED:** the blue LED (GPIO25) lights when the firmware starts and blinks every 0.5 s while the main loop runs. Off means it never started.
 - **Not safety-critical.** If the bridge stalls, the wheel controllers' command timeouts stop the motors.
 
 ### Wiring

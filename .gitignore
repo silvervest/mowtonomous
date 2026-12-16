@@ -3,6 +3,10 @@
 .idea/
 CMakeUserPresets.json
 
+# ---- secrets ----
+.env
+.env.*
+
 # ---- build outputs / local environments ----
 build/
 **/build/

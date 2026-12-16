@@ -17,12 +17,12 @@ A DIY autonomous lawn mower: a cordless **Ryobi OLM1840BL** push mower converted
 
 **MVP first.** Build the least-effort version that mows autonomously and safely: RTK-guided coverage inside a recorded boundary, supervised, with the e-stop in reach. Then upgrade only what proves inadequate. Safety essentials are never cut.
 
-- [`PLAN.md`](PLAN.md): full plan (architecture, mechanical, electrical, the safety-board spec, software, phases, risks). §6 (motor control) has been superseded by the custom-firmware route below; it's noted inline.
+- [`PLAN.md`](PLAN.md): full plan (architecture, mechanical, electrical, the safety-board spec, software, phases, risks).
 - [`BOM.md`](BOM.md): parts list, owned items, running spend.
 - [`research/openmower-fit.md`](research/openmower-fit.md): how OpenMower fits custom hardware:
   - motor controller (ESC) types
   - the low-level MCU firmware
-  - running ROS on bare-metal Ubuntu 24.04 via ROS-O
+  - the options for running ROS on the IOTA
   - the Home Assistant / MQTT integration
 
 ## Architecture
@@ -31,12 +31,12 @@ A DIY autonomous lawn mower: a cordless **Ryobi OLM1840BL** push mower converted
               Home Assistant (MQTT)        AUSCORS NTRIP (RTK corrections)
                        │                          │
 ┌──────────────────────▼──────────────────────────▼──────────────────┐
-│ LattePanda IOTA (Intel N150, Ubuntu 24.04, bare-metal ROS-O)       │
+│ LattePanda IOTA (Intel N150, Debian 13, OpenMower in Docker)       │
 │   OpenMower (ROS 1, v1 software path) + map editor GUI             │
 │   USB: RTK GNSS, OAK-D Lite · header USB: 4G LTE board             │
 │   Onboard RP2040 = safety MCU + wheel/BMS bridge (this repo)       │
 └──────────────────────────────┬─────────────────────────────────────┘
-                               │ GPIO header ribbon
+                               │ GPIO header (IOTA mounts on the board)
 ┌──────────────────────────────▼─────────────────────────────────────┐
 │ Safety/power board: e-stop, IMU, motor bus, blade enable, BMS RS485 │
 └───────┬──────────────────────────────────────┬─────────────────────┘
@@ -54,7 +54,7 @@ A DIY autonomous lawn mower: a cordless **Ryobi OLM1840BL** push mower converted
 | Drive | 2× 160 mm hub motors (15 pole pairs) from two kids' Razor Hovertrax Brights, bought "broken" for $30, with printed tyres to 8" (203 mm) to match the stock rear wheels. |
 | Wheel controllers | The Hovertrax's own LKS32MC088 boards running **new open firmware**: [lks32-hoverboard](https://github.com/silvervest/lks32-hoverboard). They will speak a VESC-protocol subset, so OpenMower's existing `xesc_mini` driver can drive them unmodified. |
 | Host | LattePanda IOTA. Its **onboard RP2040 bridges both wheel controllers** to USB serial ports ([`firmware/rp2040-bridge`](firmware/README.md)) and becomes the safety MCU. |
-| Navigation | OpenMower (ROS 1 / ROS-O on bare-metal Ubuntu 24.04) |
+| Navigation | OpenMower (ROS 1), official Docker image on Debian 13 |
 | Positioning | Quectel LC29H(EA) dual-band RTK with AUSCORS NTRIP corrections; upgrade path Unicore UM980 |
 | Blade | Stock Ryobi motor and controller on its own ONE+ batteries. Enabled through isolated PhotoMOS contacts, gated by a dynamic enable from the safety MCU. |
 | Safety MCU | The IOTA's onboard RP2040, running our own Pico SDK firmware: IMU, e-stop, lift/tilt, heartbeat, blade and drive enables, plus bridging the wheels and the BMS. Wired through a custom safety/power PCB (KiCad, JLCPCB assembly). Speaks OpenMower's v1 low-level protocol from the autonomy phase on. |

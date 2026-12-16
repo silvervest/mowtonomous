@@ -1,0 +1,8 @@
+[Unit]
+Description=Reconcile WiFi/LTE failover (Tailscale exit-node fail-closed)
+After=network.target tailscaled.service NetworkManager.service ModemManager.service
+Wants=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wifi-lte-failover-reconcile

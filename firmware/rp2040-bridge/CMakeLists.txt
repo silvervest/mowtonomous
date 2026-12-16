@@ -16,8 +16,9 @@ if(NOT DEFINED picotool_DIR AND DEFINED ENV{picotool_DIR})
 endif()
 
 set(PICO_BOARD pico CACHE STRING "")
-# Generic 03h boot stage 2: works with any SPI NOR flash (the IOTA's flash part is unknown).
-set(PICO_DEFAULT_BOOT_STAGE2 boot2_generic_03h CACHE STRING "")
+# Boot stage 2: the Pico default (W25Q080, quad SPI). The IOTA's factory MicroPython is the
+# standard Pico build, which boots its flash this way; the generic 03h variant never reached main().
+set(PICO_DEFAULT_BOOT_STAGE2 boot2_w25q080 CACHE STRING "" FORCE)
 
 include(${PICO_SDK_PATH}/pico_sdk_init.cmake)
 
@@ -33,6 +34,9 @@ add_executable(rp2040_bridge
 
 target_include_directories(rp2040_bridge PRIVATE src)
 target_compile_options(rp2040_bridge PRIVATE -Wall -Wextra)
+# The IOTA's crystal can start slower than the SDK's default wait, which stalls clock
+# setup before main() (no USB at all). 64x is the usual fix for third-party boards.
+target_compile_definitions(rp2040_bridge PRIVATE PICO_XOSC_STARTUP_DELAY_MULTIPLIER=64)
 
 target_link_libraries(rp2040_bridge PRIVATE
   pico_stdlib

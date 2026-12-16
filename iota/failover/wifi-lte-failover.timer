@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic WiFi/LTE failover reconcile
+
+[Timer]
+# Reconcile shortly after boot, then every 15 s. With DEBOUNCE=2 that's ~30 s from
+# WiFi loss to failover.
+OnBootSec=30s
+OnUnitActiveSec=15s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

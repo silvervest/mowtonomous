@@ -107,14 +107,26 @@ void tud_cdc_line_coding_cb(uint8_t itf, cdc_line_coding_t const *coding)
     }
 }
 
+#define LED_PIN 25u /* the IOTA's blue RP2040 LED */
+
 int main(void)
 {
+    /* LED on as soon as main() runs; it blinks once the main loop is running. */
+    gpio_init(LED_PIN);
+    gpio_set_dir(LED_PIN, GPIO_OUT);
+    gpio_put(LED_PIN, 1);
+
     port_init(&ports[0], uart0_irq, UART0_IRQ);
     port_init(&ports[1], uart1_irq, UART1_IRQ);
 
     tusb_init();
 
+    absolute_time_t next_blink = make_timeout_time_ms(500);
     for (;;) {
+        if (time_reached(next_blink)) {
+            gpio_xor_mask(1u << LED_PIN);
+            next_blink = make_timeout_time_ms(500);
+        }
         tud_task();
         for (int i = 0; i < 2; i++) {
             pump_usb_to_uart(&ports[i]);
